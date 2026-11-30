@@ -140,7 +140,7 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
         }
         const learned = learnFromValidation(validation);
         const added = learned.map((word) => `«${word}»`).join(", ");
-        onError(added ? `${formatValidation(validation)}.` : formatValidation(validation));
+        onError(added ? `${formatValidation(validation)}. Сохранено` : formatValidation(validation));
         return;
       }
       const next = { ...current, packID: res.packID ?? current.packID };
@@ -174,7 +174,7 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
         }
         return { ...cur, sections };
       });
-      onInfo("Дубликаты удалены");
+      onInfo("Повторы в тексте убраны.");
       return;
     }
     setBusy(true);
@@ -215,7 +215,7 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
       if (res?.path) setLocalPath(res.path);
       setSnap(JSON.stringify(current));
       const swaps = describeSwaps(prepared.changes);
-      const saved = res?.path ? `Сохранено: ${fileBase(res.path)}` : "Пак сохранён";
+      const saved = res?.path ? `Сохранено` : "Пак сохранён";
       onInfo(swaps ? `${saved}.` : saved);
     } catch (e) {
       onError(e.message || String(e));
@@ -559,6 +559,11 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
                   </article>
                 ))}
               </div>
+              {cards.length ? (
+                <div className="row">
+                  <button onClick={addCard}>Добавить</button>
+                </div>
+              ) : null}
             </>
           ) : null}
         </section>
