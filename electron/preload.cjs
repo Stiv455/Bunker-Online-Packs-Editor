@@ -18,4 +18,11 @@ contextBridge.exposeInMainWorld("packApi", {
   },
   deletePack: (id) => ipcRenderer.invoke("packs:delete", id),
   dedupePack: (id) => ipcRenderer.invoke("packs:dedupe", id),
+  debugLog: () => ipcRenderer.invoke("debug:log"),
+  debugClear: () => ipcRenderer.invoke("debug:clear"),
+  onDebug: (callback) => {
+    const handler = (_event, entry) => callback(entry);
+    ipcRenderer.on("debug:entry", handler);
+    return () => ipcRenderer.removeListener("debug:entry", handler);
+  },
 });

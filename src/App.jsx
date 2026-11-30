@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import logo from "./img/defaultPhoto.png";
+import DebugDock from "./DebugDock.jsx";
 import PackEditor from "./PackEditor.jsx";
 import PackList from "./PackList.jsx";
 
@@ -16,6 +17,22 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
+  const [debugOn, setDebugOn] = useState(() => {
+    try {
+      return localStorage.getItem("bunker-debug") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleDebug(on) {
+    setDebugOn(on);
+    try {
+      localStorage.setItem("bunker-debug", on ? "1" : "0");
+    } catch {
+      /* останется до закрытия приложения */
+    }
+  }
 
   function say(text, kind = "error") {
     setNote({ text, kind });
@@ -23,7 +40,7 @@ export default function App() {
 
   useEffect(() => {
     if (!note) return;
-    const t = setTimeout(() => setNote(null), 5000);
+    const t = setTimeout(() => setNote(null), note.text && note.text.length > 80 ? 12000 : 5000);
     return () => clearTimeout(t);
   }, [note]);
 
@@ -71,42 +88,48 @@ export default function App() {
 
   if (boot) {
     return (
-      <div className="gate boot-screen">
-        <div className="boot-card">
-          <span className="home-mark boot-logo">
-            <img src={logo} alt="" />
-          </span>
-          <p className="home-kicker">Bunker Online</p>
-          <h1>Подождите..</h1>
-          <div className="boot-spin" />
-          <p className="muted">Проверяем сессию…</p>
+      <>
+        <div className="gate boot-screen">
+          <div className="boot-card">
+            <span className="home-mark boot-logo">
+              <img src={logo} alt="" />
+            </span>
+            <p className="home-kicker">Bunker Online</p>
+            <h1>Подождите..</h1>
+            <div className="boot-spin" />
+            <p className="muted">Проверяем сессию…</p>
+          </div>
         </div>
-      </div>
+        <DebugDock enabled={debugOn} />
+      </>
     );
   }
 
   if (!session?.token && !offline) {
     return (
-      <div className="gate boot-screen">
-        <form className="boot-card login-card" onSubmit={submit}>
-          <span className="home-mark boot-logo">
-            <img src={logo} alt="" />
-          </span>
-          <p className="home-kicker">Bunker Online</p>
-          <h1>Вход</h1>
-          {note ? <p className={note.kind === "ok" ? "ok" : "err"}>{note.text}</p> : null}
-          <input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="Логин" autoFocus />
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль" />
-          <label className="check">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Запомнить
-          </label>
-          <button disabled={busy || !login.trim() || !password}>{busy ? "Входим…" : "Войти"}</button>
-          <button type="button" className="ghost" onClick={() => setOffline(true)}>
-            Автономный режим
-          </button>
-        </form>
-      </div>
+      <>
+        <div className="gate boot-screen">
+          <form className="boot-card login-card" onSubmit={submit}>
+            <span className="home-mark boot-logo">
+              <img src={logo} alt="" />
+            </span>
+            <p className="home-kicker">Bunker Online</p>
+            <h1>Вход</h1>
+            {note ? <p className={note.kind === "ok" ? "ok" : "err"}>{note.text}</p> : null}
+            <input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="Логин" autoFocus />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль" />
+            <label className="check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Запомнить
+            </label>
+            <button disabled={busy || !login.trim() || !password}>{busy ? "Входим…" : "Войти"}</button>
+            <button type="button" className="ghost" onClick={() => setOffline(true)}>
+              Автономный режим
+            </button>
+          </form>
+        </div>
+        <DebugDock enabled={debugOn} />
+      </>
     );
   }
 
@@ -131,6 +154,8 @@ export default function App() {
         <PackList
           session={session}
           offline={offline}
+          debugOn={debugOn}
+          onDebug={toggleDebug}
           onLogout={logout}
           onEdit={(id) => {
             setFilePack(null);
@@ -148,6 +173,7 @@ export default function App() {
           onInfo={(t) => say(t, "ok")}
         />
       )}
+      <DebugDock enabled={debugOn} />
     </div>
   );
 }

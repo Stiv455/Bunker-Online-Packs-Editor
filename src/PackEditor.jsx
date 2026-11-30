@@ -12,6 +12,7 @@ import {
   titleLimit,
   validatePack,
 } from "./packModel.js";
+import { applySwearMask, describeSwaps, formatValidation, learnFromValidation, readValidation } from "./swearWords.js";
 
 const STAGE_LABEL = ["1", "2", "3", "4", "5", "6"];
 
@@ -122,12 +123,32 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
     }
     setBusy(true);
     try {
-      const payload = buildPayload(pack);
-      const res = await window.packApi.savePack(payload);
-      const next = { ...pack, packID: res.packID ?? pack.packID };
+      let current = pack;
+      const changes = [];
+      const prepared = applySwearMask(current);
+      if (prepared.changes.length) {
+        current = prepared.pack;
+        changes.push(...prepared.changes);
+        setPack(current);
+      }
+      const res = await window.packApi.savePack(buildPayload(current));
+      if (res?.ok === false) {
+        const validation = readValidation(res.raw);
+        if (!validation) {
+          onError(res.message || "Ошибка валидации поля");
+          return;
+        }
+        const learned = learnFromValidation(validation);
+        const added = learned.map((word) => `«${word}»`).join(", ");
+        onError(added ? `${formatValidation(validation)}.` : formatValidation(validation));
+        return;
+      }
+      const next = { ...current, packID: res.packID ?? current.packID };
       setPack(next);
       setSnap(JSON.stringify(next));
-      onInfo(packId === "file" ? "Пак выгружен в профиль" : Number(pack.packID) === -1 ? "Пак создан" : "Пак сохранён");
+      const swaps = describeSwaps(changes);
+      const saved = packId === "file" ? "Пак выгружен в профиль" : Number(pack.packID) === -1 ? "Пак создан" : "Пак сохранён";
+      onInfo(swaps ? `${saved}.` : saved);
     } catch (e) {
       onError(e.message || String(e));
     } finally {
@@ -153,7 +174,7 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
         }
         return { ...cur, sections };
       });
-      onInfo("Повторы в тексте убраны локально. Сохрани пак.");
+      onInfo("Дубликаты удалены");
       return;
     }
     setBusy(true);
@@ -184,13 +205,18 @@ export default function PackEditor({ packId, filePack, filePath, offline, onBack
   async function saveLocal() {
     setBusy(true);
     try {
-      const text = JSON.stringify(buildFile(pack), null, 2);
-      const name = `${(pack.title || "pack").replace(/[^\wа-яё-]+/gi, "_")}.json`;
+      const prepared = applySwearMask(pack);
+      const current = prepared.changes.length ? prepared.pack : pack;
+      const text = JSON.stringify(buildFile(current), null, 2);
+      const name = `${(current.title || "pack").replace(/[^\wа-яё-]+/gi, "_")}.json`;
       const res = await window.packApi.saveFile(localPath, text, name);
       if (res?.canceled) return;
+      if (prepared.changes.length) setPack(current);
       if (res?.path) setLocalPath(res.path);
-      setSnap(JSON.stringify(pack));
-      onInfo(res?.path ? `Сохранено: ${fileBase(res.path)}` : "Пак сохранён локально");
+      setSnap(JSON.stringify(current));
+      const swaps = describeSwaps(prepared.changes);
+      const saved = res?.path ? `Сохранено: ${fileBase(res.path)}` : "Пак сохранён";
+      onInfo(swaps ? `${saved}.` : saved);
     } catch (e) {
       onError(e.message || String(e));
     } finally {

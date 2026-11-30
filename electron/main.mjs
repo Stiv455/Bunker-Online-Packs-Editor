@@ -64,6 +64,47 @@ function publicSession() {
     login: session.savedLogin || "",
   };
 }
+
+const SECRET_KEYS = new Set(["accessToken", "refreshToken", "token", "password", "recaptchaToken", "authorization", "Authorization"]);
+const debugLog = [];
+let debugSeq = 0;
+
+function redact(value, depth = 0) {
+  if (value == null || typeof value !== "object") return value;
+  if (depth > 12) return "…";
+  if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    out[key] = SECRET_KEYS.has(key) && item ? "<скрыт>" : redact(item, depth + 1);
+  }
+  return out;
+}
+
+function pushDebug({ method, path: apiPath, status, ok, body }) {
+  let text = "";
+  try {
+    text = JSON.stringify(redact(body ?? {}), null, 2);
+  } catch {
+    text = String(body ?? "");
+  }
+  const truncated = text.length > 40000;
+  if (truncated) text = `${text.slice(0, 40000)}\n… обрезано`;
+  const entry = {
+    id: ++debugSeq,
+    time: new Date().toLocaleTimeString("ru-RU", { hour12: false }),
+    method: String(method || "GET"),
+    path: String(apiPath || ""),
+    status: Number(status) || 0,
+    ok: Boolean(ok),
+    text,
+    truncated,
+  };
+  debugLog.push(entry);
+  if (debugLog.length > 40) debugLog.shift();
+  console.log(`[api] ${entry.method} ${entry.path} -> ${entry.status || "сеть"}\n${text.slice(0, 2000)}`);
+  if (win && !win.isDestroyed()) win.webContents.send("debug:entry", entry);
+  return entry;
+}
 function tokenExpMs(token) {
   try {
     const part = String(token || "").split(".")[1];
@@ -77,6 +118,12 @@ function tokenExpMs(token) {
 function siteSession() {
   return electronSession.fromPartition(PARTITION);
 }
+function isFieldValidation(data) {
+  const errors = data?.errors;
+  if (!errors || typeof errors !== "object" || Array.isArray(errors)) return false;
+  return Object.values(errors).some((item) => item && typeof item === "object" && (Array.isArray(item.blacklist) || item.data));
+}
+
 function httpError(e) {
   const data = e?.data;
   if (e?.status === 422) {
@@ -118,6 +165,7 @@ async function siteFetch(method, apiPath, { body } = {}) {
     } catch {
       data = { message: text };
     }
+    pushDebug({ method, path: apiPath, status: res.status, ok: res.ok, body: data });
     if (!res.ok) {
       const err = new Error(String(data?.message || text || `HTTP ${res.status}`));
       err.status = res.status;
@@ -126,7 +174,13 @@ async function siteFetch(method, apiPath, { body } = {}) {
     }
     return data;
   } catch (e) {
-    if (e.name === "AbortError") throw new Error("Сервер не ответил");
+    if (e.name === "AbortError") {
+      pushDebug({ method, path: apiPath, status: 0, ok: false, body: { message: "Сервер не ответил" } });
+      throw new Error("Сервер не ответил");
+    }
+    if (!e.status) {
+      pushDebug({ method, path: apiPath, status: 0, ok: false, body: { message: e.message || String(e) } });
+    }
     throw e;
   } finally {
     clearTimeout(timer);
@@ -203,8 +257,21 @@ async function loginViaSite(login, password) {
 async function loginWithPassword(login, password, { bypassCooldown = false } = {}) {
   const wait = Math.ceil((loginCooldownUntil - Date.now()) / 1000);
   if (!bypassCooldown && wait > 0) throw new Error(`Слишком много попыток входа. Подожди ещё ${wait} сек.`);
-  const result = await loginViaSite(login, password);
+  let result;
+  try {
+    result = await loginViaSite(login, password);
+  } catch (e) {
+    pushDebug({ method: "POST", path: "/login", status: 0, ok: false, body: { message: e.message || String(e) } });
+    throw e;
+  }
   const data = result?.data || {};
+  pushDebug({
+    method: "POST",
+    path: "/login",
+    status: result?.status || 0,
+    ok: Number(result?.status) >= 200 && Number(result?.status) < 300,
+    body: { ...data, retryAfter: result?.retryAfter || undefined },
+  });
   if (result?.status === 429) {
     const sec = Number(result.retryAfter) > 0 ? Number(result.retryAfter) : 30;
     loginCooldownUntil = Date.now() + sec * 1000;
@@ -287,6 +354,12 @@ app.whenReady().then(() => {
 });
 app.on("window-all-closed", () => app.quit());
 
+ipcMain.handle("debug:log", () => debugLog.slice());
+ipcMain.handle("debug:clear", () => {
+  debugLog.length = 0;
+  return { ok: true };
+});
+
 ipcMain.handle("session:boot", async () => {
   const remembered = { rememberMe: Boolean(session.rememberMe), login: session.savedLogin || "" };
   if (await verifySession()) return { ok: true, ...publicSession(), ...remembered };
@@ -358,8 +431,11 @@ ipcMain.handle("packs:save", async (_e, payload) => {
   const update = payload?.packID != null && Number(payload.packID) !== -1;
   try {
     const data = await authed("POST", update ? "/user/customPack/update" : "/user/customPack/create", payload);
-    return { packID: data?.packID ?? payload?.packID ?? null, raw: data };
+    return { ok: true, packID: data?.packID ?? payload?.packID ?? null, raw: data };
   } catch (e) {
+    if (isFieldValidation(e.data)) {
+      return { ok: false, message: String(e.data.message || "Ошибка валидации поля"), raw: e.data };
+    }
     throw new Error(httpError(e));
   }
 });

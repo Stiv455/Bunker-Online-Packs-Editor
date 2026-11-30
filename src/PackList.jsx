@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import logo from "./img/defaultPhoto.png";
 import About from "./About.jsx";
+import Dictionary from "./Dictionary.jsx";
 
 function text(v) {
   if (v == null) return "";
@@ -10,11 +11,13 @@ function text(v) {
 
 
 
-export default function PackList({ session, offline, onLogout, onEdit, onOpenFile, onError, onInfo }) {
+export default function PackList({ session, offline, debugOn, onDebug, onLogout, onEdit, onOpenFile, onError, onInfo }) {
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ mayCreate: false, maxCustomPacks: 0 });
   const [busy, setBusy] = useState(false);
   const [about, setAbout] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [dictionary, setDictionary] = useState(false);
   const fileRef = useRef(null);
 
   async function load() {
@@ -68,6 +71,12 @@ export default function PackList({ session, offline, onLogout, onEdit, onOpenFil
               Обновить
             </button>
           )}
+          <button className="ghost" onClick={() => setSettings(true)}>
+            Настройки
+          </button>
+          <button className="ghost" onClick={() => setDictionary(true)}>
+            Словарь
+          </button>
           <button className="ghost" onClick={() => setAbout(true)}>
             О программе
           </button>
@@ -152,6 +161,24 @@ export default function PackList({ session, offline, onLogout, onEdit, onOpenFil
           ) : null}
         </section>
       </div>
+      {settings ? (
+        <div className="popup" onMouseDown={() => setSettings(false)}>
+          <div className="about" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-labelledby="settings-title">
+            <button type="button" className="popup__closeBtn" onClick={() => setSettings(false)} aria-label="Закрыть">
+              ×
+            </button>
+            <h2 id="settings-title">Настройки</h2>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(debugOn)} onChange={(e) => onDebug(e.target.checked)} />
+              Отладка
+            </label>
+            <p className="muted">Пока что пусто..</p>
+          </div>
+        </div>
+      ) : null}
+      {dictionary ? (
+        <Dictionary onClose={() => setDictionary(false)} onError={onError} onInfo={onInfo} />
+      ) : null}
       {about ? <About onClose={() => setAbout(false)} onError={onError} /> : null}
     </div>
   );

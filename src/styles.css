@@ -101,7 +101,8 @@ h1, h2 { margin: 0 0 8px; }
 .tag { font-size: 11px; border: 1px solid #6b5a2e; border-radius: 999px; padding: 1px 6px; margin-right: 4px; }
 .tag.gold { color: var(--gold); }
 .toast {
-  position: fixed; right: 16px; bottom: 16px; z-index: 5;
+  position: fixed; right: 16px; bottom: 16px; z-index: 60;
+  max-width: min(440px, calc(100% - 32px));
   padding: 10px 14px; border-radius: 12px; border: 1px solid #6b5a2e; background: #221c12;
 }
 .toast.error { border-color: #6e3330; color: #ffb4ac; }
@@ -166,6 +167,19 @@ button.info-i { background: #f3e2a8; color: #1b1b20; }
   gap: 10px;
 }
 .about h2 { margin: 0; padding-right: 28px; color: #f3e2a8; }
+.dict { width: min(460px, 100%); }
+.dict-add { display: flex; gap: 8px; align-items: center; }
+.dict-add input { flex: 1; }
+.dict-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 6px;
+  max-height: min(46vh, 420px); overflow: auto;
+}
+.dict-row {
+  display: flex; justify-content: space-between; gap: 8px; align-items: center;
+  padding: 6px 8px; border: 1px solid #3a3426; border-radius: 10px; background: #1a1610;
+}
+.dict-swap { color: var(--gold); font-style: normal; }
 .about p { margin: 0; }
 .about ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .about .popup__closeBtn { color: #f3e2a8; background: transparent; border: 0; }
@@ -187,6 +201,80 @@ button.info-i { background: #f3e2a8; color: #1b1b20; }
 .char-card {
   display: grid; gap: 8px; padding: 10px;
   border: 1px solid #3a3426; border-radius: 12px; background: #1a1610;
+}
+.debug-toggle {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 45;
+  max-width: min(520px, calc(100% - 24px));
+  text-align: left;
+}
+.debug-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #121214;
+}
+.debug-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #6b5a2e;
+}
+.debug-head .row { margin-left: auto; }
+.debug-layout {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+}
+.debug-main {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+  padding: 12px;
+}
+.debug-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+}
+.debug-side {
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-left: 1px solid #6b5a2e;
+  background: #16140f;
+}
+.debug-item {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  font-size: 12px;
+  width: 100%;
+}
+.debug-item.bad { border-color: #6e3330; color: #ffb4ac; }
+.debug-body {
+  margin: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0e0d0b;
+  border: 1px solid #3a3426;
+  color: #efece4;
+  font: 12px/1.45 Consolas, "Cascadia Mono", monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 @media (max-width: 980px) {
   .pack-grid, .editor-body { grid-template-columns: 1fr; }
